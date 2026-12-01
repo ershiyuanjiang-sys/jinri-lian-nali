@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 import { exercises, muscles, searchExercises } from './docs/exercises.js';
 
@@ -32,25 +33,38 @@ console.log(`${exercises.size} 项动作与 ${Object.keys(muscles).length} 组�
 
 if (!process.argv[2]) process.exit(0);
 const siteUrl = process.argv[4];
+const testBase = '/jinri-lian-nali/';
+const testReleases = ['1-aaaaaaaaaaaa', '2-bbbbbbbbbbbb', '3-cccccccccccc'];
+let servedRelease = testReleases[0];
+const tempRoot = await realpath(tmpdir());
+const profile = await mkdtemp(join(tempRoot, 'jinri-chrome-'));
+const stage = join(profile, 'staged-site');
 
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.glb': 'model/gltf-binary' };
 const server = createServer(async (request, response) => {
-  const target = new URL(request.url === '/' ? '/index.html' : request.url, 'http://localhost');
+  const target = new URL(request.url, 'http://localhost');
+  const path = target.pathname.slice(testBase.length);
+  if (path === 'version.json') {
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ release: servedRelease }));
+    return;
+  }
   try {
-    const file = await readFile(new URL(`./docs${target.pathname}`, import.meta.url));
-    response.writeHead(200, { 'Content-Type': mime[extname(target.pathname)] });
+    const relative = path || `releases/${servedRelease}/index.html`;
+    const file = await readFile(join(stage, relative));
+    response.writeHead(200, { 'Content-Type': mime[extname(relative)] });
     response.end(file);
   } catch {
     response.writeHead(404).end();
   }
 });
 if (!siteUrl) {
+  for (const release of testReleases) {
+    execFileSync(process.execPath, [fileURLToPath(new URL('./stage-pages.mjs', import.meta.url)), stage, testBase, release]);
+  }
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
 }
 
-const tempRoot = await realpath(tmpdir());
-const profile = await mkdtemp(join(tempRoot, 'jinri-chrome-'));
 const browser = spawn(process.argv[2], ['--headless=new', '--no-first-run', '--disable-background-networking', '--remote-debugging-port=0',
   '--enable-unsafe-swiftshader', `--user-data-dir=${profile}`, 'about:blank']);
 let ws;
@@ -105,7 +119,7 @@ try {
 
   await send('Emulation.setDeviceMetricsOverride', { mobile: true, width: 390, height: 844, deviceScaleFactor: 1 });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  const navigation = await send('Page.navigate', { url: siteUrl ?? `http://127.0.0.1:${server.address().port}/` });
+  const navigation = await send('Page.navigate', { url: siteUrl ?? `http://127.0.0.1:${server.address().port}${testBase}` });
   assert.equal(navigation.errorText, undefined);
   const modelReady = `document.querySelector('#model-status')?.hidden`;
   await waitFor(modelReady);
@@ -240,7 +254,27 @@ try {
   console.log('手机尺寸下的搜索、主要/辅助肌群、同日汇总、3D 加载、触屏旋转、视角切换、日期隔离、刷新持久化、删除均通过。');
   console.log('扩展动作查询、显示更多、自定义动作建档、训练汇总与跨日复用均通过。');
   console.log('按需生成图片、正反面红色像素、PNG 下载、文件分享 API 和 GitHub 入口通过。');
-  if (siteUrl) console.log(`已用全新浏览器会话匿名访问 ${siteUrl} 并完成同样的操作。`);
+  const installed = `document.querySelector('meta[name="site-release"]')?.content`;
+  assert.match(await evaluate(installed), /^\d+-[a-f0-9]{12}$/);
+  if (siteUrl) {
+    console.log(`已用全新浏览器会话匿名访问 ${siteUrl} 并完成同样的操作。`);
+  } else {
+    await fill('高位下拉');
+    servedRelease = testReleases[1];
+    await evaluate(`window.dispatchEvent(new Event('pageshow'))`);
+    await waitFor(`!document.querySelector('#site-update-notice').hidden`);
+    assert.equal(await evaluate(installed), testReleases[0]);
+    assert.equal(await evaluate(`document.querySelector('#search').value`), '高位下拉');
+    await click('#site-update-button');
+    await waitFor(`${installed} === '${testReleases[1]}' && location.pathname === '${testBase}'`);
+    assert.equal(await count(), 3);
+    servedRelease = testReleases[2];
+    await evaluate(`window.dispatchEvent(new Event('pageshow'))`);
+    await waitFor(`${installed} === '${testReleases[2]}' && location.pathname === '${testBase}'`);
+    await waitFor(modelReady);
+    assert.equal(await count(), 3);
+    console.log('保持同一分享链接，录入时提示，闲置时自动更新，已保存的记录在版本切换后保留。');
+  }
 } finally {
   ws?.close();
   const exited = browser.exitCode === null ? once(browser, 'exit') : Promise.resolve();

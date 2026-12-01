@@ -60,6 +60,8 @@ h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: .04em; line-height: 1.15
 .suggestions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 11px; }
 .search-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
 .text-button { padding: 0 4px; min-height: 44px; border: 0; background: transparent; color: var(--muted); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
+.update-notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; margin-top: 16px; padding: 4px 13px; border: 1px solid #ac4748; border-radius: 10px; background: #412628; color: #ffc3bd; }
+.update-notice button { color: inherit; }
 .custom-open { color: #ffb6b2; margin-left: auto; }
 .suggestion, .view-controls button, .zoom-controls button { color: var(--text); background: #25262e; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; }
 .suggestion { padding-inline: 11px; font-size: .875rem; }
