@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { readFile, mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -111,6 +111,8 @@ try {
   await waitFor(modelReady);
   assert.equal(await count(), 0);
   assert.equal(await evaluate('document.documentElement.scrollWidth'), 390);
+  assert.equal(await evaluate(`document.querySelector('#generate-image').hidden`), true);
+  assert.equal(await evaluate(`document.querySelector('.site-footer a').href`), 'https://github.com/ershiyuanjiang-sys/jinri-lian-nali');
   await screenshot('mobile-empty');
 
   await fill('卧推');
@@ -134,8 +136,55 @@ try {
   await click('#focus-muscles');
   await click('#zoom-in');
   await screenshot('mobile-back-focused');
+  assert.equal(await evaluate(`document.querySelector('#image-dialog').open`), false);
+  await evaluate(`Object.defineProperties(navigator, {
+    canShare: { value: data => data.files[0].type === 'image/png' },
+    share: { value: async data => { window.sharedImage = data.files[0].name; } },
+  })`);
+  await click('#generate-image');
+  await waitFor(`document.querySelector('#image-dialog').open && document.querySelector('#image-preview').naturalWidth === 800`);
+  const expectedName = await evaluate("'训练记录-' + document.querySelector('#training-date').value + '.png'");
+  assert.equal(await evaluate(`document.querySelector('#save-image').download`), expectedName);
+  const redPixels = await evaluate(`(() => {
+    const image = document.querySelector('#image-preview');
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    return [44, 400].map(x => {
+      const pixels = ctx.getImageData(x, 232, 356, 366).data;
+      let red = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 150 && pixels[i + 1] < 95 && pixels[i + 2] < 95) red++;
+      }
+      return red;
+    });
+  })()`);
+  assert.ok(redPixels.every(count => count > 100), `PNG highlights per view: ${redPixels.join(', ')}`);
+  assert.equal(await evaluate(`document.querySelector('#share-image').hidden`), false);
+  await click('#share-image');
+  assert.equal(await evaluate('window.sharedImage'), expectedName);
+  const downloadPath = join(profile, 'downloads');
+  await mkdir(downloadPath, { recursive: true });
+  await send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath });
+  await click('#save-image');
+  let downloaded;
+  for (let attempt = 0; attempt < 40 && !downloaded; attempt++) {
+    downloaded = await readFile(join(downloadPath, expectedName)).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    if (!downloaded) await setTimeout(100);
+  }
+  assert.equal(downloaded?.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  if (process.argv[3]) await writeFile(join(process.argv[3], 'training-card.png'), downloaded);
+  await screenshot('mobile-training-preview');
+  await click('#close-image');
+  assert.equal(await evaluate(`document.querySelector('#back-view').getAttribute('aria-pressed')`), 'true');
+  assert.equal(await evaluate(`document.querySelector('#focus-muscles').getAttribute('aria-pressed')`), 'true');
   await click('#prev-day');
   assert.equal(await count(), 0);
+  assert.equal(await evaluate(`document.querySelector('#generate-image').hidden`), true);
   assert.equal(await evaluate(`document.querySelector('#focus-muscles').disabled`), true);
   await fill('提踵');
   await click('[data-exercise="calf-raise"]');
@@ -190,6 +239,7 @@ try {
   await screenshot('desktop-trained');
   console.log('手机尺寸下的搜索、主要/辅助肌群、同日汇总、3D 加载、触屏旋转、视角切换、日期隔离、刷新持久化、删除均通过。');
   console.log('扩展动作查询、显示更多、自定义动作建档、训练汇总与跨日复用均通过。');
+  console.log('按需生成图片、正反面红色像素、PNG 下载、文件分享 API 和 GitHub 入口通过。');
   if (siteUrl) console.log(`已用全新浏览器会话匿名访问 ${siteUrl} 并完成同样的操作。`);
 } finally {
   ws?.close();

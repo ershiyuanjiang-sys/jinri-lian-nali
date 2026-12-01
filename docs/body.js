@@ -81,8 +81,7 @@ export async function mountBody() {
     });
   }
 
-  function resize() {
-    const { clientWidth: width, clientHeight: height } = stage;
+  function frameCamera(camera, width, height, zoom) {
     const aspect = width / height;
     const halfHeight = Math.max(dimensions.y, dimensions.x / aspect) * .56;
     camera.top = halfHeight;
@@ -91,6 +90,11 @@ export async function mountBody() {
     camera.right = halfHeight * aspect;
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
+  }
+
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = stage;
+    frameCamera(camera, width, height, zoom);
     renderer.setSize(width, height, false);
     draw();
   }
@@ -113,6 +117,31 @@ export async function mountBody() {
       mesh.visible = trained || !focused;
     }
     draw();
+  }
+
+  function captureViews() {
+    const width = 338;
+    const height = 366;
+    const previousAngle = body.rotation.y;
+    const imageCamera = camera.clone();
+    frameCamera(imageCamera, width, height, 1);
+    renderer.setSize(width, height, false);
+    for (const [, mesh] of groupMeshes) mesh.visible = true;
+    try {
+      return [0, Math.PI].map(angle => {
+        body.rotation.y = angle;
+        renderer.render(scene, imageCamera);
+        const image = document.createElement('canvas');
+        image.width = width;
+        image.height = height;
+        image.getContext('2d').drawImage(canvas, 0, 0, width, height);
+        return image;
+      });
+    } finally {
+      body.rotation.y = previousAngle;
+      resize();
+      updateCoverage(covered);
+    }
   }
 
   front.addEventListener('click', () => setView(0, 'front'));
@@ -148,5 +177,5 @@ export async function mountBody() {
   document.getElementById('model-status').hidden = true;
   document.querySelector('.zoom-controls').hidden = false;
   document.getElementById('rotate-hint').hidden = false;
-  return updateCoverage;
+  return { updateCoverage, captureViews };
 }

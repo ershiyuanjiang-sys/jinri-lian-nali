@@ -75,9 +75,14 @@
       <section class="panel log-panel" aria-labelledby="log-title">
         <div class="section-heading"><h2 id="log-title">当天记录</h2><span class="log-count" id="log-count"></span></div>
         <div id="day-log"></div>
+        <button type="button" class="add-button" id="generate-image" hidden>生成训练图片</button>
+        <p class="feedback" id="image-error" role="alert" hidden></p>
       </section>
     </div>
   </main>
+  <footer class="wrap site-footer">
+    <a class="credit" href="https://github.com/ershiyuanjiang-sys/jinri-lian-nali" target="_blank" rel="noopener">GitHub 源码仓库</a>
+  </footer>
   <dialog id="custom-dialog" aria-labelledby="custom-title">
     <form id="custom-form">
       <div class="section-heading"><h2 id="custom-title">自定义动作</h2><button type="button" class="text-button" id="custom-cancel">取消</button></div>
@@ -94,6 +99,15 @@
       <p class="feedback" id="custom-error" role="alert" hidden></p>
       <button class="add-button" type="submit">保存并记入当天</button>
     </form>
+  </dialog>
+  <dialog id="image-dialog" aria-labelledby="image-title">
+    <div class="section-heading"><h2 id="image-title">训练图片预览</h2><button type="button" class="text-button" id="close-image">关闭</button></div>
+    <div class="image-preview-frame"><img id="image-preview" alt="当天训练记录图片"></div>
+    <div class="image-actions">
+      <a class="add-button" id="save-image" download>保存 PNG</a>
+      <button type="button" class="suggestion" id="share-image" hidden>分享图片</button>
+    </div>
+    <p class="feedback" id="share-error" role="status" hidden></p>
   </dialog>
 </body>
 </html>

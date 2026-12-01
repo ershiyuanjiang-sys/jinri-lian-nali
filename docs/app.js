@@ -1,4 +1,5 @@
 import { exercises, muscles, searchExercises } from './exercises.js';
+import { createTrainingImage } from './training-image.js';
 
 const byId = id => document.getElementById(id);
 const search = byId('search');
@@ -13,6 +14,13 @@ const customDialog = byId('custom-dialog');
 const customForm = byId('custom-form');
 const customName = customForm.elements.namedItem('exercise-name');
 const customError = byId('custom-error');
+const generateImage = byId('generate-image');
+const imageError = byId('image-error');
+const imageDialog = byId('image-dialog');
+const imagePreview = byId('image-preview');
+const saveImage = byId('save-image');
+const shareImage = byId('share-image');
+const shareError = byId('share-error');
 const storageKey = 'jinri-lian-nali.workouts.v1';
 const muscleNames = keys => keys.map(key => muscles[key][0]).join('、');
 const escapeText = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -30,6 +38,8 @@ let selected = null;
 let records = {};
 let storageAvailable = true;
 let updateModel = () => {};
+let captureViews;
+let imageFile;
 let resultLimit = pageSize;
 let customRole = 'primary';
 const customMuscles = new Map();
@@ -48,10 +58,14 @@ try {
 }
 for (const exercise of records.customExercises ?? []) exercises.set(exercise.id, exercise);
 
-function renderDay() {
-  const ids = records[date] ?? [];
-  const dayExercises = ids.map(id => exercises.get(id));
+function getDayTraining() {
+  const dayExercises = (records[date] ?? []).map(id => exercises.get(id));
   const covered = new Set(dayExercises.flatMap(exercise => [...exercise.primary, ...exercise.secondary]));
+  return { dayExercises, covered };
+}
+
+function renderDay() {
+  const { dayExercises, covered } = getDayTraining();
   const currentDay = today();
 
   dateInput.max = currentDay;
@@ -60,10 +74,12 @@ function renderDay() {
   const [, month, day] = date.split('-');
   const shortDate = `${Number(month)}月${Number(day)}日`;
   byId('date-label').textContent = date === currentDay ? `今天 · ${shortDate}` : date.replaceAll('-', '/');
-  byId('log-count').textContent = `${ids.length} 项动作`;
+  byId('log-count').textContent = `${dayExercises.length} 项动作`;
   byId('body-subtitle').textContent = covered.size ? `${covered.size} 个肌群练到了` : '添加动作后，练到的肌群会标红';
+  generateImage.hidden = !dayExercises.length;
+  imageError.hidden = true;
 
-  dayLog.innerHTML = ids.length ? `<ul class="log-list">${dayExercises.map((exercise, index) => `
+  dayLog.innerHTML = dayExercises.length ? `<ul class="log-list">${dayExercises.map((exercise, index) => `
     <li class="log-row"><div><strong>${escapeText(exercise.name)}</strong>
     <p>${muscleNames(exercise.primary)}</p></div>
     <button type="button" class="remove-button" data-index="${index}" aria-label="移除${escapeText(exercise.name)}">移除</button></li>`
@@ -107,11 +123,62 @@ function renderSearch() {
     <button type="button" class="add-button">${date === today() ? '记入今天' : '记入当天'}</button>` : '';
 }
 
+generateImage.addEventListener('click', async () => {
+  const imageDate = date;
+  const { dayExercises, covered } = getDayTraining();
+  generateImage.disabled = true;
+  generateImage.textContent = '正在生成…';
+  imageError.hidden = true;
+  try {
+    const png = await createTrainingImage({ date: imageDate, exercises: dayExercises, covered, muscleNames, views: captureViews?.() ?? [] });
+    if (!png) throw Error('Unable to encode training image');
+    imageFile = new File([png], `训练记录-${imageDate}.png`, { type: 'image/png' });
+    const url = URL.createObjectURL(imageFile);
+    imagePreview.alt = `${imageDate} 的训练记录图片`;
+    imagePreview.src = url;
+    saveImage.href = url;
+    saveImage.download = imageFile.name;
+    shareImage.hidden = !navigator.share || !navigator.canShare?.({ files: [imageFile] });
+    shareError.hidden = true;
+    imageDialog.showModal();
+  } catch (error) {
+    console.error(error);
+    imageError.textContent = '图片生成失败，请重试。';
+    imageError.hidden = false;
+  } finally {
+    generateImage.disabled = false;
+    generateImage.textContent = '生成训练图片';
+  }
+});
+
+byId('close-image').addEventListener('click', () => imageDialog.close());
+imageDialog.addEventListener('close', () => {
+  URL.revokeObjectURL(imagePreview.src);
+  imagePreview.removeAttribute('src');
+  saveImage.removeAttribute('href');
+  imageFile = undefined;
+  generateImage.focus({ preventScroll: true });
+});
+
 search.addEventListener('input', () => {
   selected = null;
   resultLimit = pageSize;
   announce('');
   renderSearch();
+});
+shareImage.addEventListener('click', async () => {
+  shareImage.disabled = true;
+  shareError.hidden = true;
+  try {
+    await navigator.share({ files: [imageFile], title: '训练记录' });
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      shareError.textContent = '没有分享成功。可以先保存 PNG，再到其他应用里分享。';
+      shareError.hidden = false;
+    }
+  } finally {
+    shareImage.disabled = false;
+  }
 });
 moreResults.addEventListener('click', event => {
   const firstNew = resultLimit;
@@ -240,7 +307,7 @@ renderSearch();
 renderDay();
 try {
   const { mountBody } = await import('./body.js');
-  updateModel = await mountBody();
+  ({ updateCoverage: updateModel, captureViews } = await mountBody());
   renderDay();
 } catch (error) {
   console.error(error);

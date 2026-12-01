@@ -74,8 +74,12 @@ h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: .04em; line-height: 1.15
 .exercise-detail p + p { margin-top: 4px; }
 .add-button { width: 100%; margin-top: 12px; border: 0; border-radius: 8px; min-height: 44px; background: #ff6962; color: #1e0d0d; font-weight: 750; }
 
-#custom-dialog { width: min(550px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 18px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
-#custom-dialog::backdrop { background: #060608bd; }
+#custom-dialog, #image-dialog { width: min(550px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 18px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+#custom-dialog::backdrop, #image-dialog::backdrop { background: #060608bd; }
+.image-preview-frame { max-height: 59dvh; overflow: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.image-preview-frame img { display: block; width: 100%; height: auto; }
+.image-actions { display: flex; gap: 8px; margin-top: 12px; }
+.image-actions .add-button { display: grid; place-items: center; flex: 1; margin: 0; text-decoration: none; }
 .custom-name { display: grid; gap: 6px; margin-block: 8px 15px; font-size: .875rem; }
 .custom-name input { min-height: 44px; width: 100%; padding-inline: 10px; background: #121318; border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 1rem; }
 .custom-name input:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
@@ -119,6 +123,8 @@ h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: .04em; line-height: 1.15
 .license { max-width: 680px; padding-block: 36px; line-height: 1.7; }
 .license p { margin-top: 12px; }
 .license a { color: #ffaca8; }
+.site-footer { padding-bottom: 24px; text-align: right; }
+.site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (hover: hover) {
   .suggestion:hover, .view-controls button:hover, .zoom-controls button:hover, .icon-btn:not(:disabled):hover { background: #393a45; }
