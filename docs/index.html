@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111216">
+  <meta name="description" content="输入健身动作，查看发力肌群，记录每天的训练并在三维人体图上查看练到的部位。">
+  <title>今日练哪里</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports":{"three":"./assets/three.module.js"}}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>今日练哪里</div>
+      <span class="local-label">记录保存在此浏览器</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <div><h1>训练日记</h1><p>记下每个动作，看清练到哪里。</p></div>
+      <div class="date-control" aria-label="训练日期">
+        <button id="prev-day" class="icon-btn" type="button" aria-label="前一天">‹</button>
+        <label class="date-picker" for="training-date">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M7.5 3.5v4m9-4v4m-13 3h17"/></svg>
+          <span id="date-label"></span><input id="training-date" type="date" aria-label="选择训练日期" required>
+        </label>
+        <button id="next-day" class="icon-btn" type="button" aria-label="后一天">›</button>
+      </div>
+    </div>
+
+    <div class="dashboard">
+      <section class="panel entry-panel" aria-labelledby="search-title">
+        <div class="section-heading"><h2 id="search-title">添加动作</h2><span class="log-count" id="catalog-count"></span></div>
+        <label class="search-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/></svg>
+          <input id="search" type="search" aria-label="搜索动作名称" placeholder="搜索动作，如卧推、深蹲" autocomplete="off" spellcheck="false">
+        </label>
+        <div id="suggestions" class="suggestions" aria-label="可选动作"></div>
+        <div class="search-actions">
+          <button class="text-button" id="more-results" type="button" hidden>显示更多</button>
+          <button class="text-button custom-open" id="custom-open" type="button">添加自定义动作</button>
+        </div>
+        <div id="exercise-detail" class="exercise-detail" hidden></div>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+      </section>
+
+      <section class="panel anatomy-panel" aria-labelledby="body-title">
+        <div class="section-heading">
+          <div><h2 id="body-title">肌群图谱</h2><p id="body-subtitle"></p></div>
+          <div class="view-controls" aria-label="人体视角">
+            <button type="button" id="front-view" aria-pressed="true">正面</button>
+            <button type="button" id="back-view" aria-pressed="false">背面</button>
+          </div>
+        </div>
+        <div class="model-stage" id="model-stage">
+          <canvas id="body-canvas" aria-label="按训练记录着色的三维人体模型"></canvas>
+          <p id="model-status" class="model-status" role="status">正在加载 3D 人体…</p>
+          <div class="zoom-controls" aria-label="缩放人体" hidden>
+            <button type="button" id="zoom-in" aria-label="放大人体">+</button>
+            <button type="button" id="zoom-out" aria-label="缩小人体">−</button>
+          </div>
+          <span class="rotate-hint" id="rotate-hint" hidden>拖动旋转</span>
+        </div>
+        <div class="map-footer">
+          <div class="legend"><span><i class="swatch trained"></i>练过</span><span><i class="swatch"></i>未练</span></div>
+          <button class="focus-toggle" id="focus-muscles" type="button" aria-pressed="false" disabled>只看练过</button>
+          <a class="credit" href="model-license.html" target="_blank" rel="noopener">模型来源</a>
+        </div>
+        <div id="day-muscles" class="muscle-list" aria-label="练到的肌群" hidden></div>
+      </section>
+
+      <section class="panel log-panel" aria-labelledby="log-title">
+        <div class="section-heading"><h2 id="log-title">当天记录</h2><span class="log-count" id="log-count"></span></div>
+        <div id="day-log"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="custom-dialog" aria-labelledby="custom-title">
+    <form id="custom-form">
+      <div class="section-heading"><h2 id="custom-title">自定义动作</h2><button type="button" class="text-button" id="custom-cancel">取消</button></div>
+      <label class="custom-name"><span>动作名称</span><input name="exercise-name" maxlength="60" required autofocus></label>
+      <fieldset>
+        <legend>选择这个动作涉及的肌群</legend>
+        <div class="view-controls" aria-label="肌群类型">
+          <button type="button" data-pick-role="primary" aria-pressed="true">主要肌群</button>
+          <button type="button" data-pick-role="secondary" aria-pressed="false">辅助肌群</button>
+        </div>
+        <div class="suggestions" id="custom-muscles"></div>
+        <div class="custom-selection" id="custom-selection" role="status"></div>
+      </fieldset>
+      <p class="feedback" id="custom-error" role="alert" hidden></p>
+      <button class="add-button" type="submit">保存并记入当天</button>
+    </form>
+  </dialog>
+</body>
+</html>
